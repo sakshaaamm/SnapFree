@@ -8,6 +8,7 @@
 
 /* Begin PBXFileReference section */
 		B0000001000000000000001 /* SnapFree.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SnapFree.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B1000000000000000000001 /* SnapFreeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SnapFreeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -29,10 +30,22 @@
 			path = SnapFree;
 			sourceTree = "<group>";
 		};
+		B1000000000000000000002 /* SnapFreeTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SnapFreeTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		B0000002000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B1000000000000000000004 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -46,6 +59,7 @@
 			isa = PBXGroup;
 			children = (
 				B0000004000000000000001 /* SnapFree */,
+				B1000000000000000000002 /* SnapFreeTests */,
 				B0000005000000000000001 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -54,6 +68,7 @@
 			isa = PBXGroup;
 			children = (
 				B0000001000000000000001 /* SnapFree.app */,
+				B1000000000000000000001 /* SnapFreeTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -83,7 +98,46 @@
 			productReference = B0000001000000000000001 /* SnapFree.app */;
 			productType = "com.apple.product-type.application";
 		};
+		B1000000000000000000003 /* SnapFreeTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B1000000000000000000007 /* Build configuration list for PBXNativeTarget "SnapFreeTests" */;
+			buildPhases = (
+				B1000000000000000000006 /* Sources */,
+				B1000000000000000000004 /* Frameworks */,
+				B1000000000000000000005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B100000000000000000000A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B1000000000000000000002 /* SnapFreeTests */,
+			);
+			name = SnapFreeTests;
+			productName = SnapFreeTests;
+			productReference = B1000000000000000000001 /* SnapFreeTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
+
+/* Begin PBXContainerItemProxy section */
+		B100000000000000000000B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B000002A0000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B0000026000000000000001;
+			remoteInfo = SnapFree;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		B100000000000000000000A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B0000026000000000000001 /* SnapFree */;
+			targetProxy = B100000000000000000000B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXProject section */
 		B000002A0000000000000001 /* Project object */ = {
@@ -94,6 +148,9 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					B0000026000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					B1000000000000000000003 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -112,6 +169,7 @@
 			projectRoot = "";
 			targets = (
 				B0000026000000000000001 /* SnapFree */,
+				B1000000000000000000003 /* SnapFreeTests */,
 			);
 		};
 /* End PBXProject section */
@@ -124,10 +182,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B1000000000000000000005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		B0000028000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B1000000000000000000006 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -249,6 +321,54 @@
 			};
 			name = Release;
 		};
+		B1000000000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 3;
+				DEVELOPMENT_TEAM = RJ3543T7M6;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.snapfree.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SnapFree.app/Contents/MacOS/SnapFree";
+			};
+			name = Debug;
+		};
+		B1000000000000000000009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 3;
+				DEVELOPMENT_TEAM = RJ3543T7M6;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.snapfree.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SnapFree.app/Contents/MacOS/SnapFree";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -266,6 +386,15 @@
 			buildConfigurations = (
 				B000002C0000000000000001 /* Debug */,
 				B000002D0000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B1000000000000000000007 /* Build configuration list for PBXNativeTarget "SnapFreeTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B1000000000000000000008 /* Debug */,
+				B1000000000000000000009 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -27,10 +27,20 @@ class AnnotationCanvasModel: ObservableObject {
     
     let history = EditHistory()
     
+    /// True when the user has edits that have not been exported or saved.
+    @Published var hasUnsavedChanges = false
+
     // MARK: - Initialization
     
     init(image: NSImage) {
         self.image = image
+        history.onChange = { [weak self] in
+            self?.hasUnsavedChanges = true
+        }
+    }
+
+    func markSaved() {
+        hasUnsavedChanges = false
     }
     
     // MARK: - Annotation Management
@@ -164,6 +174,12 @@ class AnnotationCanvasModel: ObservableObject {
             return image
         }
         
+        let bounds = CGRect(origin: .zero, size: image.size)
+        let cropRect = rect.standardized.intersection(bounds)
+        guard !cropRect.isNull, cropRect.width > 1, cropRect.height > 1 else {
+            return image
+        }
+
         // The crop rect is in image points with a BOTTOM-LEFT origin (canvas
         // space). CGImage.cropping expects pixels with a TOP-LEFT origin, so we
         // flip Y in addition to applying the backing scale.
@@ -171,17 +187,17 @@ class AnnotationCanvasModel: ObservableObject {
         let scaleY = CGFloat(cgImage.height) / image.size.height
         
         let pixelRect = CGRect(
-            x: rect.origin.x * scaleX,
-            y: CGFloat(cgImage.height) - (rect.origin.y + rect.height) * scaleY,
-            width: rect.width * scaleX,
-            height: rect.height * scaleY
+            x: cropRect.origin.x * scaleX,
+            y: CGFloat(cgImage.height) - (cropRect.origin.y + cropRect.height) * scaleY,
+            width: cropRect.width * scaleX,
+            height: cropRect.height * scaleY
         )
         
         guard let croppedCG = cgImage.cropping(to: pixelRect) else {
             return image
         }
         
-        return NSImage(cgImage: croppedCG, size: NSSize(width: rect.width, height: rect.height))
+        return NSImage(cgImage: croppedCG, size: NSSize(width: cropRect.width, height: cropRect.height))
     }
     
     // MARK: - Export
@@ -222,24 +238,19 @@ class AnnotationCanvasModel: ObservableObject {
         // 1) Draw the base image filling the whole context.
         ctx.draw(baseCG, in: CGRect(x: 0, y: 0, width: pixelW, height: pixelH))
         
-        // 2) Burn in redaction regions (blur / pixelate) directly in pixel space.
-        for annotation in annotations {
-            if let blur = annotation as? BlurAnnotation {
-                drawRedaction(.blur(radius: blur.blurRadius), region: blur.frame,
-                              baseCG: baseCG, sx: sx, sy: sy, into: ctx)
-            } else if let pix = annotation as? PixelateAnnotation {
-                drawRedaction(.pixelate(scale: pix.pixelSize), region: pix.frame,
-                              baseCG: baseCG, sx: sx, sy: sy, into: ctx)
-            }
-        }
-        
-        // 3) Draw the vector annotations. They store coordinates in image
-        //    POINTS, so scale the context up to pixels first.
+        // 2) Draw annotations in the same z-order as the editor preview. Redactions
+        // are composited at their position in the array so a later arrow/text
+        // stays visible, while a later blur/pixelate covers earlier content.
         ctx.saveGState()
         ctx.scaleBy(x: sx, y: sy)
         for annotation in annotations {
-            if annotation is BlurAnnotation || annotation is PixelateAnnotation { continue }
-            annotation.draw(in: ctx, on: image)
+            if let blur = annotation as? BlurAnnotation {
+                drawRedaction(.blur(radius: blur.blurRadius), region: blur.frame, into: ctx)
+            } else if let pix = annotation as? PixelateAnnotation {
+                drawRedaction(.pixelate(scale: pix.pixelSize), region: pix.frame, into: ctx)
+            } else {
+                annotation.draw(in: ctx, on: image)
+            }
         }
         ctx.restoreGState()
         
@@ -277,6 +288,14 @@ class AnnotationCanvasModel: ObservableObject {
         
         guard pixelRegion.width > 1, pixelRegion.height > 1 else { return nil }
         
+        // CGImage.cropping uses a top-left origin, so flip Y before cropping.
+        let topLeftRegion = CGRect(
+            x: pixelRegion.minX,
+            y: CGFloat(baseCG.height) - pixelRegion.maxY,
+            width: pixelRegion.width,
+            height: pixelRegion.height
+        ).integral
+
         // Crop the base to just the region (+margin so blur has pixels to bleed).
         let margin: CGFloat
         switch effect {
@@ -284,7 +303,7 @@ class AnnotationCanvasModel: ObservableObject {
         case .pixelate: margin = 20
         }
         
-        let sourceRect = pixelRegion.insetBy(dx: -margin, dy: -margin)
+        let sourceRect = topLeftRegion.insetBy(dx: -margin, dy: -margin)
             .intersection(CGRect(x: 0, y: 0, width: baseCG.width, height: baseCG.height))
             .integral
         
@@ -315,36 +334,29 @@ class AnnotationCanvasModel: ObservableObject {
             filtered = output.cropped(to: ciImage.extent)
         }
         
-        // Extract just the region portion (offset within the cropped source).
+        // Extract just the region portion. `sourceRect` is top-left based, while
+        // CIContext.createCGImage(_:from:) expects a bottom-left rect.
         let destRect = CGRect(
-            x: pixelRegion.origin.x - sourceRect.origin.x,
-            y: pixelRegion.origin.y - sourceRect.origin.y,
-            width: pixelRegion.width,
-            height: pixelRegion.height
+            x: topLeftRegion.minX - sourceRect.minX,
+            y: sourceRect.maxY - topLeftRegion.maxY,
+            width: topLeftRegion.width,
+            height: topLeftRegion.height
         ).integral
         
         return ciContext.createCGImage(filtered, from: destRect)
     }
     
-    /// Paint a redaction region into `ctx` at the matching pixel rectangle.
-    private func drawRedaction(_ effect: RedactionEffect, region: CGRect,
-                               baseCG: CGImage, sx: CGFloat, sy: CGFloat, into ctx: CGContext) {
-        let pixelRegion = CGRect(
-            x: region.origin.x * sx,
-            y: region.origin.y * sy,
-            width: region.width * sx,
-            height: region.height * sy
-        ).integral
-        
+    /// Paint a redaction patch into a point-space context. The caller has already
+    /// applied the point→pixel transform, matching the editor preview.
+    private func drawRedaction(_ effect: RedactionEffect, region: CGRect, into ctx: CGContext) {
         guard let patch = effectPatch(effect, region: region) else {
             print("🧪 drawRedaction: no patch for region=\(region)")
             return
         }
         
         ctx.saveGState()
-        ctx.draw(patch, in: pixelRegion)
+        ctx.draw(patch, in: region)
         ctx.restoreGState()
-        print("🧪 drawRedaction: patch drawn (\(patch.width)x\(patch.height)) at \(pixelRegion)")
     }
 }
 

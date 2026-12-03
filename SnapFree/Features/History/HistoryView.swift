@@ -11,6 +11,7 @@ struct HistoryView: View {
     @ObservedObject private var history = HistoryManager.shared
     var onEdit: (CaptureItem) -> Void
     
+    @State private var showingClearConfirmation = false
     private let columns = [GridItem(.adaptive(minimum: 180, maximum: 240), spacing: 16)]
     
     var body: some View {
@@ -32,6 +33,16 @@ struct HistoryView: View {
             }
         }
         .frame(minWidth: 620, minHeight: 440)
+        .confirmationDialog(
+            "Delete all capture history? This cannot be undone.",
+            isPresented: $showingClearConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Delete All", role: .destructive) {
+                history.clearAll()
+            }
+            Button("Cancel", role: .cancel) {}
+        }
     }
     
     private var header: some View {
@@ -41,7 +52,7 @@ struct HistoryView: View {
             Spacer()
             if !history.entries.isEmpty {
                 Button(role: .destructive) {
-                    history.clearAll()
+                    showingClearConfirmation = true
                 } label: {
                     Label("Clear All", systemImage: "trash")
                 }

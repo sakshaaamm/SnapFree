@@ -122,30 +122,78 @@ class ResizeAnnotationCommand: EditCommand {
 // MARK: - Crop Command
 
 class CropCommand: EditCommand {
-    private let cropRect: CGRect
+    private let requestedCropRect: CGRect
     private var originalImage: NSImage?
     private var croppedImage: NSImage?
+    private var originalAnnotations: [any AnnotationProtocol] = []
+    private var croppedAnnotations: [any AnnotationProtocol] = []
     private weak var canvas: AnnotationCanvasModel?
     
     init(cropRect: CGRect, canvas: AnnotationCanvasModel) {
-        self.cropRect = cropRect
+        self.requestedCropRect = cropRect
         self.canvas = canvas
     }
     
     func execute() {
         guard let canvas = canvas else { return }
+        let bounds = CGRect(origin: .zero, size: canvas.image.size)
+        let cropRect = requestedCropRect.standardized.intersection(bounds)
+        guard !cropRect.isNull, cropRect.width > 1, cropRect.height > 1 else { return }
+
         originalImage = canvas.image
-        croppedImage = canvas.crop(to: cropRect)
-        canvas.image = croppedImage!
+        originalAnnotations = canvas.annotations
+
+        let cropped = canvas.crop(to: cropRect)
+        croppedImage = cropped
+        croppedAnnotations = originalAnnotations.map {
+            shifted($0, dx: -cropRect.minX, dy: -cropRect.minY)
+        }
+
+        canvas.image = cropped
+        canvas.annotations = croppedAnnotations
+        canvas.selectedAnnotation = nil
     }
     
     func undo() {
         guard let original = originalImage else { return }
         canvas?.image = original
+        canvas?.annotations = originalAnnotations
+        canvas?.selectedAnnotation = nil
     }
     
     func redo() {
         guard let cropped = croppedImage else { return }
         canvas?.image = cropped
+        canvas?.annotations = croppedAnnotations
+        canvas?.selectedAnnotation = nil
+    }
+
+    /// Move an annotation into the cropped image's coordinate space.
+    private func shifted(_ annotation: any AnnotationProtocol, dx: CGFloat, dy: CGFloat) -> any AnnotationProtocol {
+        var copy = annotation
+        copy.frame = copy.frame.offsetBy(dx: dx, dy: dy)
+
+        if var arrow = copy as? ArrowAnnotation {
+            arrow.startPoint = CGPoint(x: arrow.startPoint.x + dx, y: arrow.startPoint.y + dy)
+            arrow.endPoint = CGPoint(x: arrow.endPoint.x + dx, y: arrow.endPoint.y + dy)
+            arrow.frame = copy.frame
+            return arrow
+        }
+        if var line = copy as? ShapeAnnotation, line.type == .line {
+            if let start = line.startPoint {
+                line.startPoint = CGPoint(x: start.x + dx, y: start.y + dy)
+            }
+            if let end = line.endPoint {
+                line.endPoint = CGPoint(x: end.x + dx, y: end.y + dy)
+            }
+            line.frame = copy.frame
+            return line
+        }
+        if var pen = copy as? PenAnnotation {
+            pen.points = pen.points.map { CGPoint(x: $0.x + dx, y: $0.y + dy) }
+            pen.frame = copy.frame
+            return pen
+        }
+        return copy
     }
 }

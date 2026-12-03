@@ -167,7 +167,10 @@ class AreaSelectionOverlayView: NSView {
             )
             
             Task { @MainActor in
-                SelectionOverlayManager.shared.confirmAreaSelection(flippedRect)
+                SelectionOverlayManager.shared.confirmAreaSelection(
+                    flippedRect,
+                    displayID: screen.displayID
+                )
             }
         } else {
             // Cancel if too small
