@@ -72,7 +72,16 @@ final class StatusBarController {
                 ClipboardManager.shared.copyImage(capture.image)
             },
             onSave: {
-                try? StorageManager.shared.saveImage(capture.image)
+                do {
+                    try StorageManager.shared.saveImage(capture.image)
+                } catch {
+                    let alert = NSAlert()
+                    alert.messageText = "Couldn’t Save Capture"
+                    alert.informativeText = error.localizedDescription
+                    alert.alertStyle = .warning
+                    alert.addButton(withTitle: "OK")
+                    alert.runModal()
+                }
             },
             onEdit: { [weak self] item in
                 self?.openEditor(with: item)

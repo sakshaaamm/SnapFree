@@ -9,28 +9,54 @@ import Foundation
 import ScreenCaptureKit
 import AVFoundation
 import AppKit
+import CoreGraphics
 
 class PermissionManager: ObservableObject {
     static let shared = PermissionManager()
     
-    @Published var hasScreenRecordingPermission = false
+    @Published var hasScreenRecordingPermission = CGPreflightScreenCaptureAccess()
+
+    private let screenRecordingRequestedKey = "screenRecordingPermissionRequested"
     
     private init() {}
     
-    /// Check if screen recording permission is granted
+    /// Whether the one-time system permission request has already been made.
+    var hasRequestedScreenRecordingPermission: Bool {
+        UserDefaults.standard.bool(forKey: screenRecordingRequestedKey)
+    }
+
+    /// Check screen recording permission WITHOUT triggering a system prompt.
+    ///
+    /// `SCShareableContent` can itself cause macOS to ask for access. Using the
+    /// Core Graphics preflight API for status checks keeps app launch and
+    /// unrelated UI from repeatedly prompting the user.
     @MainActor
     func checkScreenRecordingPermission() async -> Bool {
-        do {
-            _ = try await SCShareableContent.excludingDesktopWindows(
-                false,
-                onScreenWindowsOnly: true
-            )
-            hasScreenRecordingPermission = true
+        let granted = CGPreflightScreenCaptureAccess()
+        hasScreenRecordingPermission = granted
+        return granted
+    }
+
+    /// Ask for screen recording access at most once through the system prompt.
+    /// Later attempts direct the user to System Settings instead of prompting
+    /// again on every launch or capture.
+    @MainActor
+    func ensureScreenRecordingPermission() async -> Bool {
+        if await checkScreenRecordingPermission() {
             return true
-        } catch {
-            hasScreenRecordingPermission = false
-            return false
         }
+
+        let defaults = UserDefaults.standard
+        if !defaults.bool(forKey: screenRecordingRequestedKey) {
+            defaults.set(true, forKey: screenRecordingRequestedKey)
+            let granted = CGRequestScreenCaptureAccess()
+            let nowGranted = granted || CGPreflightScreenCaptureAccess()
+            hasScreenRecordingPermission = nowGranted
+            return nowGranted
+        }
+
+        showScreenRecordingPermissionAlert()
+        return false
     }
     
     /// Open System Settings to Screen Recording permissions
@@ -40,6 +66,15 @@ class PermissionManager: ObservableObject {
         }
     }
     
+    @MainActor
+    func showScreenRecordingPermissionAlert() {
+        showPermissionAlert(
+            title: "Screen Recording Permission Needed",
+            message: "SnapFree needs Screen Recording access to capture screenshots and record your screen. Enable it in System Settings → Privacy & Security → Screen Recording, then quit and reopen SnapFree. If it is already enabled, quit and reopen the app.",
+            settingsURL: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+        )
+    }
+
     // MARK: - Camera & Microphone
     
     /// Request access to a capture device up front, awaiting the user's choice.
@@ -73,14 +108,11 @@ class PermissionManager: ObservableObject {
     /// caller can abort. Returns true when it's safe to begin recording.
     @MainActor
     func ensureRecordingPermissions(wantsCamera: Bool, wantsMicrophone: Bool) async -> Bool {
-        // 1. Screen recording is always required.
-        let screenOK = await checkScreenRecordingPermission()
+        // 1. Screen recording is always required. This checks without
+        // prompting; the first user-initiated recording may show the system
+        // prompt once, later attempts point to System Settings.
+        let screenOK = await ensureScreenRecordingPermission()
         if !screenOK {
-            showPermissionAlert(
-                title: "Screen Recording Permission Needed",
-                message: "SnapFree needs Screen Recording access to record your screen. Enable it in System Settings → Privacy & Security → Screen Recording, then try again.",
-                settingsURL: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
-            )
             return false
         }
         

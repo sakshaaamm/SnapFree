@@ -20,11 +20,15 @@ final class ScrollingCaptureManager: ObservableObject {
     
     private var region: CGRect = .zero          // screen-local points, top-left origin
     private var display: SCDisplay?
+    private var captureScreen: NSScreen?
     private var scale: CGFloat = 2
     private var captureTimer: Timer?
+    private var captureTask: Task<Void, Never>?
     private var frames: [CGImage] = []
     private var controlWindow: NSWindow?
     private var onFinished: ((NSImage) -> Void)?
+    private var isFinishing = false
+    private var captureGeneration = 0
     
     // MARK: - Public entry
     
@@ -32,8 +36,17 @@ final class ScrollingCaptureManager: ObservableObject {
     /// the content, then presses Done. The stitched image is returned via
     /// `completion`.
     func start(completion: @escaping (NSImage) -> Void) {
-        self.onFinished = completion
+        guard !isCapturing, !isFinishing else { return }
         
+        Task { @MainActor in
+            guard await PermissionManager.shared.ensureScreenRecordingPermission() else {
+                return
+            }
+            self.presentInstructionsAndSelect(completion: completion)
+        }
+    }
+
+    private func presentInstructionsAndSelect(completion: @escaping (NSImage) -> Void) {
         // Show the instructions every time Scrolling Capture starts.
         let alert = NSAlert()
         alert.messageText = "Scrolling Capture — How it works"
@@ -56,15 +69,18 @@ final class ScrollingCaptureManager: ObservableObject {
         
         Task {
             do {
-                let rect = try await SelectionOverlayManager.shared.requestAreaSelection()
+                let selection = try await SelectionOverlayManager.shared.requestAreaSelection()
                 try await DisplayManager.shared.refreshContent()
-                guard let disp = DisplayManager.shared.displayAtMouseLocation()
+                guard let disp = DisplayManager.shared.display(withID: selection.displayID)
                         ?? DisplayManager.shared.mainDisplay else { return }
                 
-                self.region = rect
+                self.region = selection.rect
                 self.display = disp
-                self.scale = NSScreen.main?.backingScaleFactor ?? 2
+                self.captureScreen = NSScreen.screens.first { $0.displayID == selection.displayID }
+                self.scale = DisplayManager.shared.backingScale(for: disp)
                 self.frames = []
+                self.captureGeneration &+= 1
+                self.onFinished = completion
                 self.isCapturing = true
                 
                 self.showControlWindow()
@@ -72,6 +88,7 @@ final class ScrollingCaptureManager: ObservableObject {
             } catch {
                 // User cancelled the selection.
                 self.isCapturing = false
+                self.onFinished = nil
             }
         }
     }
@@ -83,16 +100,33 @@ final class ScrollingCaptureManager: ObservableObject {
         // candidates to choose from, so it can almost always find a frame whose
         // scroll delta lands on a clean pixel-row boundary — the key to invisible
         // seams. Cost is paid once at stitch time, not during capture.
-        captureTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
+        captureTimer?.invalidate()
+        let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                await self?.captureOneFrame()
+                self?.scheduleCaptureTask()
             }
+        }
+        // Keep capturing while the user is scrolling or interacting with the
+        // control panel (event tracking uses a different run-loop mode).
+        RunLoop.main.add(timer, forMode: .common)
+        captureTimer = timer
+    }
+
+    private func scheduleCaptureTask() {
+        // Never overlap screenshot requests. Slow captures used to complete out
+        // of order, which could put gaps or reversed frames into the stitch.
+        guard captureTask == nil, isCapturing else { return }
+        let generation = captureGeneration
+        captureTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.captureOneFrame(generation: generation)
+            self.captureTask = nil
         }
     }
     
-    private func captureOneFrame() async {
+    private func captureOneFrame(generation: Int) async {
         // Stop if capture was cancelled/finished between timer fire and now.
-        guard isCapturing, let display = display else { return }
+        guard isCapturing, generation == captureGeneration, let display = display else { return }
         
         let filter = SCContentFilter(display: display, excludingWindows: [])
         let config = SCStreamConfiguration()
@@ -103,6 +137,7 @@ final class ScrollingCaptureManager: ObservableObject {
         
         do {
             let full = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+            guard isCapturing, generation == captureGeneration else { return }
             // Crop to the selected region (pixels, top-left origin).
             let pixelRect = CGRect(
                 x: region.origin.x * scale,
@@ -126,6 +161,8 @@ final class ScrollingCaptureManager: ObservableObject {
     // MARK: - Control window
     
     private weak var statusLabel: NSTextField?
+    private weak var doneButton: NSButton?
+    private weak var cancelButton: NSButton?
     
     private func showControlWindow() {
         let width: CGFloat = 300
@@ -172,16 +209,18 @@ final class ScrollingCaptureManager: ObservableObject {
         doneButton.bezelStyle = .rounded
         doneButton.keyEquivalent = "\r"   // Return = Done
         container.addSubview(doneButton)
+        self.doneButton = doneButton
         
         let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancel))
         cancelButton.frame = NSRect(x: 154, y: 10, width: 130, height: 26)
         cancelButton.bezelStyle = .rounded
         cancelButton.keyEquivalent = "\u{1b}"  // Esc = Cancel
         container.addSubview(cancelButton)
+        self.cancelButton = cancelButton
         
         window.contentView = container
         
-        if let screen = NSScreen.main {
+        if let screen = captureScreen ?? NSScreen.main {
             // Top-center so it doesn't block the content being scrolled.
             window.setFrameOrigin(NSPoint(
                 x: screen.visibleFrame.midX - width / 2,
@@ -197,20 +236,61 @@ final class ScrollingCaptureManager: ObservableObject {
     }
     
     @objc private func finish() {
+        guard !isFinishing else { return }
+        isFinishing = true
         isCapturing = false
-        stopCapture()
+        captureGeneration &+= 1
+        captureTimer?.invalidate()
+        captureTimer = nil
         
-        guard !frames.isEmpty else { return }
+        doneButton?.isEnabled = false
+        cancelButton?.isEnabled = false
+        statusLabel?.stringValue = "Finishing capture…"
         
-        let stitched = stitchFrames(frames)
-        let completion = onFinished
-        onFinished = nil
-        frames = []
-        completion?(stitched)
+        Task { @MainActor in
+            // Let an in-flight screenshot return before taking the frame
+            // snapshot. The generation check above prevents it from appending.
+            await captureTask?.value
+            captureTask = nil
+
+            guard !frames.isEmpty else {
+                // Stay available so the user can keep scrolling instead of
+                // silently dismissing the control with no result.
+                isFinishing = false
+                isCapturing = true
+                doneButton?.isEnabled = true
+                cancelButton?.isEnabled = true
+                statusLabel?.stringValue = "No frames captured yet.\nScroll the content, then click Done."
+                beginTimedCapture()
+                return
+            }
+
+            statusLabel?.stringValue = "Stitching \(frames.count) frames…"
+            let snapshot = frames
+            let region = self.region
+            let scale = self.scale
+            let stitcher = self
+
+            // Stitching is CPU-heavy. Keep it off the main actor so the
+            // control panel remains responsive and the app does not beachball.
+            let stitched = await Task.detached(priority: .userInitiated) { [stitcher] in
+                stitcher.stitchFrames(snapshot, region: region, scale: scale)
+            }.value
+
+            frames = []
+            let completion = onFinished
+            onFinished = nil
+            isFinishing = false
+            closeControlWindow()
+            completion?(stitched)
+        }
     }
     
     @objc private func cancel() {
-        isCapturing = false      // set first so any in-flight frame bails out
+        isCapturing = false
+        isFinishing = false
+        captureGeneration &+= 1
+        captureTask?.cancel()
         stopCapture()
         frames = []
         onFinished = nil
@@ -220,9 +300,16 @@ final class ScrollingCaptureManager: ObservableObject {
         isCapturing = false
         captureTimer?.invalidate()
         captureTimer = nil
+        closeControlWindow()
+    }
+
+    private func closeControlWindow() {
         controlWindow?.orderOut(nil)
         controlWindow?.contentView = nil
         controlWindow = nil
+        statusLabel = nil
+        doneButton = nil
+        cancelButton = nil
     }
     
     // MARK: - Stitching
@@ -230,7 +317,7 @@ final class ScrollingCaptureManager: ObservableObject {
     /// Stitch frames vertically. For each consecutive frame, find how much the
     /// content shifted DOWN by matching the BOTTOM of the previous frame against
     /// the TOP of the current frame. Append only the non-overlapping new rows.
-    private func stitchFrames(_ frames: [CGImage]) -> NSImage {
+    private nonisolated func stitchFrames(_ frames: [CGImage], region: CGRect, scale: CGFloat) -> NSImage {
         guard let first = frames.first else {
             return NSImage(size: NSSize(width: 1, height: 1))
         }
@@ -344,7 +431,7 @@ final class ScrollingCaptureManager: ObservableObject {
     /// Returns the overlap row count and the match error (lower = better; a value
     /// near 0 means a pixel-exact seam). A caller can use the error to choose the
     /// best of several candidate frames.
-    private func findOverlap(prevBottom prev: CGImage, currTop curr: CGImage) -> (overlap: Int, error: Double) {
+    private nonisolated func findOverlap(prevBottom prev: CGImage, currTop curr: CGImage) -> (overlap: Int, error: Double) {
         let h = min(prev.height, curr.height)
         guard h > 40 else { return (0, .greatestFiniteMagnitude) }
         guard let prevPixels = pixelData(for: prev),
@@ -439,7 +526,7 @@ final class ScrollingCaptureManager: ObservableObject {
     }
     
     /// Extract raw RGBA pixel data from a CGImage (top-left origin).
-    private func pixelData(for image: CGImage) -> [UInt8]? {
+    private nonisolated func pixelData(for image: CGImage) -> [UInt8]? {
         let w = image.width
         let h = image.height
         let bytesPerRow = w * 4

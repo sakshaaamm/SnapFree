@@ -10,6 +10,9 @@ import ScreenCaptureKit
 
 class WindowHighlightOverlayView: NSView {
     
+    // The screen this overlay covers (used for coordinate conversion)
+    let screen: NSScreen
+
     // Currently highlighted window
     private var highlightedWindow: SCWindow?
     private var highlightedRect: NSRect = .zero
@@ -21,14 +24,14 @@ class WindowHighlightOverlayView: NSView {
     
     // MARK: - Initialization
     
-    override init(frame frameRect: NSRect) {
+    init(frame frameRect: NSRect, screen: NSScreen) {
+        self.screen = screen
         super.init(frame: frameRect)
         setup()
     }
     
     required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        setup()
+        fatalError("init(coder:) has not been implemented")
     }
     
     private func setup() {
@@ -101,24 +104,18 @@ class WindowHighlightOverlayView: NSView {
     // MARK: - Mouse Events
     
     override func mouseMoved(with event: NSEvent) {
-        let mouseLocation = convert(event.locationInWindow, from: nil)
+        // NSEvent.mouseLocation is already in AppKit's global bottom-left
+        // coordinate space, which is what window hit-testing needs.
+        let mouseLocation = NSEvent.mouseLocation
         
-        // Find window under mouse
-        Task { @MainActor in
-            if let window = await findWindowAt(mouseLocation) {
-                highlightedWindow = window
-                highlightedRect = NSRect(
-                    x: window.frame.origin.x,
-                    y: window.frame.origin.y,
-                    width: window.frame.width,
-                    height: window.frame.height
-                )
-            } else {
-                highlightedWindow = nil
-                highlightedRect = .zero
-            }
-            needsDisplay = true
+        if let window = findWindowAt(mouseLocation) {
+            highlightedWindow = window
+            highlightedRect = localRect(for: window)
+        } else {
+            highlightedWindow = nil
+            highlightedRect = .zero
         }
+        needsDisplay = true
     }
     
     override func mouseDown(with event: NSEvent) {
@@ -143,22 +140,19 @@ class WindowHighlightOverlayView: NSView {
     
     // MARK: - Helpers
     
-    private func findWindowAt(_ point: NSPoint) async -> SCWindow? {
-        let displayManager = DisplayManager.shared
-        
-        // Convert to screen coordinates
-        let screenPoint = convertToScreen(point)
-        
-        // Find window containing this point
-        return displayManager.otherWindows.first { window in
-            window.frame.contains(screenPoint)
+    private func findWindowAt(_ point: NSPoint) -> SCWindow? {
+        // SCWindow.frame uses a global top-left origin. Convert each candidate
+        // into AppKit's space before hit-testing.
+        DisplayManager.shared.otherWindows.first { window in
+            DisplayGeometry.appKitRect(fromScreenCaptureKit: window.frame).contains(point)
         }
     }
-    
-    private func convertToScreen(_ point: NSPoint) -> CGPoint {
-        // NSView coordinates are flipped, need to convert
-        let windowPoint = convert(point, to: nil)
-        return windowPoint
+
+    /// Convert a window's global ScreenCaptureKit frame into this overlay's
+    /// screen-local, bottom-left coordinate space for drawing.
+    private func localRect(for window: SCWindow) -> NSRect {
+        let globalRect = DisplayGeometry.appKitRect(fromScreenCaptureKit: window.frame)
+        return globalRect.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY)
     }
     
     // MARK: - Hit Testing

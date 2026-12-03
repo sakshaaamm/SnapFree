@@ -517,7 +517,12 @@ class AnnotationCanvasNSView: NSView {
     // MARK: - Text Input
     
     private func showTextInput(at imagePoint: CGPoint) {
+        // Commit any existing field before moving the input elsewhere.
+        if let existing = textField {
+            textFieldEntered(existing)
+        }
         textField?.removeFromSuperview()
+        textField = nil
         
         // Place the field at the matching VIEW coordinate (image coords are
         // offset + scaled relative to the view).
@@ -540,10 +545,14 @@ class AnnotationCanvasNSView: NSView {
     }
     
     @objc private func textFieldEntered(_ sender: NSTextField) {
+        // Return and end-editing can both fire for the same field. Only the
+        // first path should create the annotation.
+        guard textField === sender else { return }
+        textField = nil
+
         let text = sender.stringValue
         guard let model = model, !text.isEmpty else {
-            textField?.removeFromSuperview()
-            textField = nil
+            sender.removeFromSuperview()
             return
         }
         
@@ -556,8 +565,7 @@ class AnnotationCanvasNSView: NSView {
         let command = AddAnnotationCommand(annotation: annotation, canvas: model)
         model.history.execute(command)
         
-        textField?.removeFromSuperview()
-        textField = nil
+        sender.removeFromSuperview()
         needsDisplay = true
     }
     
@@ -602,7 +610,9 @@ class AnnotationCanvasNSView: NSView {
     // MARK: - Hit Testing
     
     override func hitTest(_ point: NSPoint) -> NSView? {
-        return self
+        // Let AppKit route events to the text field when it is the target.
+        // Always returning self prevented the field from receiving clicks.
+        super.hitTest(point)
     }
 }
 

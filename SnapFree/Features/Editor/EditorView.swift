@@ -13,10 +13,19 @@ struct EditorView: View {
     
     @StateObject private var canvasModel: AnnotationCanvasModel
     
-    init(capture: CaptureItem, onClose: @escaping () -> Void = {}) {
+    init(capture: CaptureItem, canvasModel: AnnotationCanvasModel, onClose: @escaping () -> Void = {}) {
         self.capture = capture
         self.onClose = onClose
-        _canvasModel = StateObject(wrappedValue: AnnotationCanvasModel(image: capture.image))
+        _canvasModel = StateObject(wrappedValue: canvasModel)
+    }
+
+    /// Convenience initializer used by previews.
+    init(capture: CaptureItem, onClose: @escaping () -> Void = {}) {
+        self.init(
+            capture: capture,
+            canvasModel: AnnotationCanvasModel(image: capture.image),
+            onClose: onClose
+        )
     }
     
     var body: some View {
@@ -77,6 +86,7 @@ struct EditorView: View {
         
         if let url = StorageManager.shared.saveImageWithPanel(finalImage) {
             print("✅ Saved to: \(url.path)")
+            canvasModel.markSaved()
             onClose()
         }
     }
@@ -84,6 +94,7 @@ struct EditorView: View {
     private func copyToClipboard() {
         let finalImage = canvasModel.renderFinalImage()
         ClipboardManager.shared.copyImage(finalImage)
+        canvasModel.markSaved()
         onClose()
     }
     
