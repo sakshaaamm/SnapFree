@@ -22,6 +22,10 @@ class EditHistory: ObservableObject {
     private var redoStack: [EditCommand] = []
     private let maxHistorySize: Int
     
+    /// Called after any history-changing operation. The canvas uses this to
+    /// track whether edits would be lost on close.
+    var onChange: (() -> Void)?
+
     // MARK: - Initialization
     
     init(maxHistorySize: Int = 50) {
@@ -77,5 +81,6 @@ class EditHistory: ObservableObject {
     private func updateState() {
         canUndo = !undoStack.isEmpty
         canRedo = !redoStack.isEmpty
+        onChange?()
     }
 }

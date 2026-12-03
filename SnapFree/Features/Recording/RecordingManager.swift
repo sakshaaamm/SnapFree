@@ -91,14 +91,15 @@ final class RecordingManager: NSObject, ObservableObject {
             let filter = SCContentFilter(display: display, excludingWindows: [])
             
             let config = SCStreamConfiguration()
-            // Native (retina) pixel size, then optionally scale down to the
-            // chosen max resolution while preserving aspect ratio.
-            let nativeW = display.width * 2
-            let nativeH = display.height * 2
+            // Use the display's real backing scale. Hard-coding 2× made 1×
+            // displays record at double resolution, wasting CPU and disk.
+            let scale = DisplayManager.shared.backingScale(for: display)
+            let nativeW = evenDimension(Int((CGFloat(display.width) * scale).rounded()))
+            let nativeH = evenDimension(Int((CGFloat(display.height) * scale).rounded()))
             if let maxH = settings.recordMaxResolution.maxHeight, nativeH > maxH {
                 let ratio = Double(maxH) / Double(nativeH)
-                config.height = maxH
-                config.width = Int((Double(nativeW) * ratio).rounded())
+                config.height = evenDimension(maxH)
+                config.width = evenDimension(Int((Double(nativeW) * ratio).rounded()))
             } else {
                 config.width = nativeW
                 config.height = nativeH
@@ -147,6 +148,12 @@ final class RecordingManager: NSObject, ObservableObject {
         }
     }
     
+    /// H.264 encoders expect even dimensions. Rounding down avoids implicit
+    /// padding or writer failures on odd-sized scaled displays.
+    private func evenDimension(_ value: Int) -> Int {
+        max(2, value - (value % 2))
+    }
+
     /// Show a simple full-screen countdown overlay (3…2…1) before recording.
     private func runCountdown(from seconds: Int) async {
         guard seconds > 0 else { return }

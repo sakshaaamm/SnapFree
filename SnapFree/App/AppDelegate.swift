@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import ScreenCaptureKit
 
 @MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
@@ -21,6 +20,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // this background (LSUIElement) app automatically.
     private var terminationAssertion: NSObjectProtocol?
     
+    private let permissionOnboardingKey = "hasShownScreenRecordingPermissionOnboarding"
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Create the persistent status bar item.
         statusBarController = StatusBarController()
@@ -36,15 +37,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             reason: "SnapFree menu bar app must stay alive"
         )
         
-        // Request screen recording permission on launch
+        // Check permission status without triggering a prompt. On the very first
+        // launch, make the one-time system request so SnapFree appears in the
+        // Screen Recording list. On later launches, show written recovery
+        // instructions at most once instead of prompting repeatedly.
         Task {
-            let hasPermission = await checkScreenRecordingPermission()
-            if !hasPermission {
-                // Only show alert once per launch
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                    self.showPermissionAlert()
-                }
+            let hasPermission = await PermissionManager.shared.checkScreenRecordingPermission()
+            guard !hasPermission else { return }
+
+            if !PermissionManager.shared.hasRequestedScreenRecordingPermission {
+                _ = await PermissionManager.shared.ensureScreenRecordingPermission()
+                return
             }
+
+            guard !UserDefaults.standard.bool(forKey: permissionOnboardingKey) else {
+                return
+            }
+            UserDefaults.standard.set(true, forKey: permissionOnboardingKey)
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            PermissionManager.shared.showScreenRecordingPermissionAlert()
         }
         
         // Setup global shortcuts
@@ -61,22 +72,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     // MARK: - Permissions
     
-    @MainActor
-    private func checkScreenRecordingPermission() async -> Bool {
-        do {
-            // This will trigger the permission request if not already granted
-            let content = try await SCShareableContent.excludingDesktopWindows(
-                false,
-                onScreenWindowsOnly: true
-            )
-            print("✅ Screen recording permission granted. Found \(content.windows.count) windows")
-            return true
-        } catch {
-            print("❌ Screen recording permission denied: \(error.localizedDescription)")
-            return false
-        }
-    }
-    
     func applicationWillTerminate(_ notification: Notification) {
         // Cleanup - unregister hot keys
         ShortcutManager.shared.unregisterAllHotKeys()
@@ -85,21 +80,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if let assertion = terminationAssertion {
             ProcessInfo.processInfo.endActivity(assertion)
             terminationAssertion = nil
-        }
-    }
-    
-
-    
-    private func showPermissionAlert() {
-        let alert = NSAlert()
-        alert.messageText = "Screen Recording Permission Required"
-        alert.informativeText = "SnapFree needs screen recording permission to capture screenshots.\n\nPlease grant permission in System Settings > Privacy & Security > Screen Recording."
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: "Open System Settings")
-        alert.addButton(withTitle: "Later")
-        
-        if alert.runModal() == .alertFirstButtonReturn {
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
         }
     }
 }

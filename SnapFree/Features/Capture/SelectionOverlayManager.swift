@@ -8,6 +8,14 @@
 import AppKit
 import ScreenCaptureKit
 
+/// A screen-local, top-left-origin selection together with the display it was
+/// made on. Keeping the display ID avoids re-querying the mouse after the
+/// overlay closes, which is wrong when the user moves to another monitor.
+struct AreaSelection {
+    let rect: CGRect
+    let displayID: CGDirectDisplayID
+}
+
 @MainActor
 class SelectionOverlayManager {
     
@@ -22,7 +30,7 @@ class SelectionOverlayManager {
     
     // MARK: - Private Properties
     
-    private var areaSelectionContinuation: CheckedContinuation<CGRect, Error>?
+    private var areaSelectionContinuation: CheckedContinuation<AreaSelection, Error>?
     private var windowSelectionContinuation: CheckedContinuation<SCWindow?, Error>?
     
     // Strong references to the currently-shown overlay windows. ARC owns them;
@@ -68,12 +76,19 @@ class SelectionOverlayManager {
     // MARK: - Area Selection
     
     /// Show area selection overlay and wait for user to select a region
-    func requestAreaSelection() async throws -> CGRect {
+    func requestAreaSelection() async throws -> AreaSelection {
         selectedRect = nil
-        
+
+        // If a previous request is still alive, finish it before replacing its
+        // continuation so the caller never remains suspended forever.
+        if let previous = areaSelectionContinuation {
+            areaSelectionContinuation = nil
+            previous.resume(throwing: CaptureError.cancelled)
+        }
+
         // Clean up any leftover windows from a previous run.
         dismiss(&areaWindows)
-        
+
         var windows: [NSWindow] = []
         for screen in NSScreen.screens {
             // The view uses screen-local coordinates (origin 0,0), while the
@@ -84,22 +99,28 @@ class SelectionOverlayManager {
             windows.append(window)
         }
         areaWindows = windows
-        
-        for window in areaWindows {
-            window.makeKeyAndOrderFront(nil)
+
+        let mouseLocation = NSEvent.mouseLocation
+        for (screen, window) in zip(NSScreen.screens, areaWindows) {
+            if screen.frame.contains(mouseLocation) {
+                window.makeKeyAndOrderFront(nil)
+            } else {
+                window.orderFront(nil)
+            }
         }
         NSApp.activate(ignoringOtherApps: true)
-        
+
         return try await withCheckedThrowingContinuation { continuation in
             self.areaSelectionContinuation = continuation
         }
     }
-    
-    func confirmAreaSelection(_ rect: CGRect) {
+
+    func confirmAreaSelection(_ rect: CGRect, displayID: CGDirectDisplayID) {
         let continuation = areaSelectionContinuation
         areaSelectionContinuation = nil
+        selectedRect = rect
         dismiss(&areaWindows)
-        continuation?.resume(returning: rect)
+        continuation?.resume(returning: AreaSelection(rect: rect, displayID: displayID))
     }
     
     func cancelAreaSelection() {
@@ -115,19 +136,32 @@ class SelectionOverlayManager {
     func requestWindowSelection() async throws -> SCWindow? {
         let displayManager = DisplayManager.shared
         try await displayManager.refreshContent()
-        
+
+        if let previous = windowSelectionContinuation {
+            windowSelectionContinuation = nil
+            previous.resume(throwing: CaptureError.cancelled)
+        }
+
         dismiss(&highlightWindows)
-        
+
         var windows: [NSWindow] = []
         for screen in NSScreen.screens {
-            let contentView = WindowHighlightOverlayView(frame: screen.frame)
+            let localFrame = NSRect(origin: .zero, size: screen.frame.size)
+            let contentView = WindowHighlightOverlayView(frame: localFrame, screen: screen)
             let window = makeOverlayWindow(screenFrame: screen.frame, contentView: contentView)
             windows.append(window)
         }
         highlightWindows = windows
         
-        for window in highlightWindows {
-            window.makeKeyAndOrderFront(nil)
+        let mouseLocation = NSEvent.mouseLocation
+        for (screen, window) in zip(NSScreen.screens, highlightWindows) {
+            // Required for mouseMoved events used by window highlighting.
+            window.acceptsMouseMovedEvents = true
+            if screen.frame.contains(mouseLocation) {
+                window.makeKeyAndOrderFront(nil)
+            } else {
+                window.orderFront(nil)
+            }
         }
         NSApp.activate(ignoringOtherApps: true)
         

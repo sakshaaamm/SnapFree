@@ -13,8 +13,13 @@ class StorageManager {
     
     private init() {}
     
-    // Default save location
+    // Default save location. Tests may redirect this to a temporary directory.
+    var saveDirectoryOverride: URL?
+
     var defaultSaveURL: URL {
+        if let saveDirectoryOverride {
+            return saveDirectoryOverride
+        }
         let picturesURL = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first!
         return picturesURL.appendingPathComponent("SnapFree")
     }
@@ -37,7 +42,12 @@ class StorageManager {
         try ensureSaveDirectory()
         
         let name = filename ?? generateFilename()
-        let url = defaultSaveURL.appendingPathComponent(name).appendingPathExtension(format.fileExtension)
+        let requestedURL = defaultSaveURL
+            .appendingPathComponent(name)
+            .appendingPathExtension(format.fileExtension)
+        // Auto-generated names have one-second resolution. Avoid replacing a
+        // previous capture when two screenshots land in the same second.
+        let url = filename == nil ? availableURL(for: requestedURL) : requestedURL
         
         guard let tiffData = image.tiffRepresentation,
               let bitmap = NSBitmapImageRep(data: tiffData),
@@ -45,7 +55,7 @@ class StorageManager {
             throw StorageError.encodingFailed
         }
         
-        try data.write(to: url)
+        try data.write(to: url, options: .atomic)
         print("✅ Saved image to: \(url.path)")
         return url
     }
@@ -66,12 +76,19 @@ class StorageManager {
             return url
         } catch {
             print("❌ Failed to save: \(error)")
+            let alert = NSAlert()
+            alert.messageText = "Couldn’t Save Image"
+            alert.informativeText = error.localizedDescription
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
             return nil
         }
     }
     
-    private func saveImage(_ image: NSImage, to url: URL) throws {
-        let format: ImageFormat = url.pathExtension.lowercased() == "jpg" ? .jpeg : .png
+    func saveImage(_ image: NSImage, to url: URL) throws {
+        let type = UTType(filenameExtension: url.pathExtension)
+        let format: ImageFormat = type?.conforms(to: .jpeg) == true ? .jpeg : .png
         
         guard let tiffData = image.tiffRepresentation,
               let bitmap = NSBitmapImageRep(data: tiffData),
@@ -79,7 +96,31 @@ class StorageManager {
             throw StorageError.encodingFailed
         }
         
-        try data.write(to: url)
+        try data.write(to: url, options: .atomic)
+    }
+
+    /// Return a non-existing sibling URL by appending " 2", " 3", … when the
+    /// requested filename is already taken.
+    private func availableURL(for url: URL) -> URL {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: url.path) else {
+            return url
+        }
+
+        let directory = url.deletingLastPathComponent()
+        let base = url.deletingPathExtension().lastPathComponent
+        let ext = url.pathExtension
+        var counter = 2
+
+        while true {
+            let candidate = directory
+                .appendingPathComponent("\(base) \(counter)")
+                .appendingPathExtension(ext)
+            if !fileManager.fileExists(atPath: candidate.path) {
+                return candidate
+            }
+            counter += 1
+        }
     }
     
     private func generateFilename() -> String {

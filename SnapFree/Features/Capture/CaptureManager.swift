@@ -63,9 +63,15 @@ class CaptureManager: ObservableObject {
     // MARK: - OCR Capture
     
     private func performTextCapture() async {
+        guard !isCapturing else { return }
         isCapturing = true
         captureError = nil
         
+        guard await PermissionManager.shared.ensureScreenRecordingPermission() else {
+            isCapturing = false
+            return
+        }
+
         do {
             try await displayManager.refreshContent()
             let image = try await captureAreaImage()
@@ -97,17 +103,42 @@ class CaptureManager: ObservableObject {
         alert.runModal()
     }
     
+    private func presentCaptureError(_ error: Error) {
+        let alert = NSAlert()
+        alert.messageText = "Capture Failed"
+        alert.informativeText = error.localizedDescription
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+    }
+
+    private func presentAutoSaveError(_ error: Error) {
+        let alert = NSAlert()
+        alert.messageText = "Auto-save Failed"
+        alert.informativeText = "The capture is still available in History and Quick Access.\n\n\(error.localizedDescription)"
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+    }
+
     // MARK: - Private Implementation
-    
+
     private func performCapture(_ type: CaptureType) async {
+        guard !isCapturing else { return }
         isCapturing = true
         captureError = nil
         
+        guard await PermissionManager.shared.ensureScreenRecordingPermission() else {
+            isCapturing = false
+            return
+        }
+
         do {
             // Refresh display content
             try await displayManager.refreshContent()
             
             let image: NSImage
+            var sourceAppName: String?
             
             switch type {
             case .fullScreen:
@@ -119,11 +150,14 @@ class CaptureManager: ObservableObject {
                 
             case .window:
                 // Show window selection overlay
-                image = try await captureWindowImage()
+                let result = try await captureWindowImage()
+                image = result.image
+                sourceAppName = result.sourceAppName
             }
             
-            // Create capture item
-            let capture = CaptureItem(type: type, image: image)
+            // Publish exactly one capture item. Window captures used to assign
+            // lastCapture twice, which could show duplicate quick previews.
+            let capture = CaptureItem(type: type, image: image, sourceAppName: sourceAppName)
             self.lastCapture = capture
             
             // Play capture sound (if enabled)
@@ -134,9 +168,12 @@ class CaptureManager: ObservableObject {
             // Copy / save / history / preview handling
             handleCaptureResult(capture)
             
+        } catch CaptureError.cancelled {
+            // User cancelled the selection; nothing to do.
         } catch {
             captureError = error.localizedDescription
             print("❌ Capture failed: \(error)")
+            presentCaptureError(error)
         }
         
         isCapturing = false
@@ -156,13 +193,10 @@ class CaptureManager: ObservableObject {
         // Show area selection overlay. The returned rect is in screen-local
         // points with a top-left origin, for the display where the selection
         // was made.
-        let rect = try await SelectionOverlayManager.shared.requestAreaSelection()
+        let selection = try await SelectionOverlayManager.shared.requestAreaSelection()
         
-        // Capture the display where the user is currently working. For the
-        // common single-display case this is always the main display.
-        try await displayManager.refreshContent()
-        
-        guard let display = displayManager.displayAtMouseLocation() ?? displayManager.mainDisplay else {
+        guard let display = displayManager.display(withID: selection.displayID)
+                ?? displayManager.mainDisplay else {
             throw CaptureError.noDisplay
         }
         
@@ -170,19 +204,17 @@ class CaptureManager: ObservableObject {
         let fullImage = try await captureDisplay(display)
         
         // Crop to selected area
-        return cropImage(fullImage, to: rect)
+        return cropImage(fullImage, to: selection.rect)
     }
     
-    private func captureWindowImage() async throws -> NSImage {
+    private func captureWindowImage() async throws -> (image: NSImage, sourceAppName: String?) {
         // Show window selection overlay
         guard let window = try await SelectionOverlayManager.shared.requestWindowSelection() else {
             throw CaptureError.noWindow
         }
         
         let image = try await captureWindow(window)
-        let capture = CaptureItem(type: .window, image: image, sourceAppName: window.owningApplication?.applicationName)
-        self.lastCapture = capture
-        return image
+        return (image, window.owningApplication?.applicationName)
     }
     
     // MARK: - ScreenCaptureKit Wrappers
@@ -193,7 +225,7 @@ class CaptureManager: ObservableObject {
         // display.width/height are in POINTS. To get a sharp (non-blurry)
         // screenshot on Retina displays we must capture at native PIXEL
         // resolution, i.e. multiplied by the backing scale factor.
-        let scale = backingScale(for: display)
+        let scale = displayManager.backingScale(for: display)
         
         let configuration = SCStreamConfiguration()
         configuration.width = Int(CGFloat(display.width) * scale)
@@ -214,8 +246,12 @@ class CaptureManager: ObservableObject {
     private func captureWindow(_ window: SCWindow) async throws -> NSImage {
         let filter = SCContentFilter(desktopIndependentWindow: window)
         
-        // Capture at native pixel resolution for a sharp image.
-        let scale = backingScaleForMainDisplay()
+        // Capture at the native pixel resolution of the display containing the
+        // window, not necessarily the main display.
+        let windowRect = DisplayGeometry.appKitRect(fromScreenCaptureKit: window.frame)
+        let windowCenter = CGPoint(x: windowRect.midX, y: windowRect.midY)
+        let scale = NSScreen.screens.first { $0.frame.contains(windowCenter) }?.backingScaleFactor
+            ?? displayManager.backingScale(forDisplayID: CGMainDisplayID())
         
         let configuration = SCStreamConfiguration()
         configuration.width = Int(window.frame.width * scale)
@@ -233,16 +269,7 @@ class CaptureManager: ObservableObject {
     
     /// Backing scale factor (1 for standard, 2 for Retina) for a given SCDisplay.
     private func backingScale(for display: SCDisplay) -> CGFloat {
-        if let screen = NSScreen.screens.first(where: {
-            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID) == display.displayID
-        }) {
-            return screen.backingScaleFactor
-        }
-        return NSScreen.main?.backingScaleFactor ?? 2
-    }
-    
-    private func backingScaleForMainDisplay() -> CGFloat {
-        NSScreen.main?.backingScaleFactor ?? 2
+        displayManager.backingScale(for: display)
     }
     
     // MARK: - Helpers
@@ -299,10 +326,14 @@ class CaptureManager: ObservableObject {
         
         // Optionally auto-save to the configured location.
         if settings.autoSave {
-            try? StorageManager.shared.saveImage(
-                capture.image,
-                format: settings.imageFormat
-            )
+            do {
+                _ = try StorageManager.shared.saveImage(
+                    capture.image,
+                    format: settings.imageFormat
+                )
+            } catch {
+                presentAutoSaveError(error)
+            }
         }
         
         showCaptureNotification(capture)
