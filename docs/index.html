@@ -15,7 +15,16 @@
   <meta property="og:image" content="https://sakshaaamm.github.io/SnapFree/assets/icon-512.png">
   <meta name="twitter:card" content="summary">
 
-  <script>document.documentElement.classList.add('js');</script>
+  <script>
+    document.documentElement.classList.add('js');
+    try {
+      const savedTheme = localStorage.getItem('snapfree-theme');
+      const systemTheme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = savedTheme || systemTheme;
+    } catch (_) {
+      document.documentElement.dataset.theme = 'dark';
+    }
+  </script>
   <link rel="icon" href="assets/icon-512.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
@@ -41,6 +50,7 @@
         <a href="#shortcuts">Shortcuts</a>
         <a href="#install">Install</a>
         <a href="#faq">FAQ</a>
+        <button class="theme-toggle" type="button" aria-label="Switch to light appearance" title="Toggle appearance"><span aria-hidden="true">☀</span></button>
         <a class="button button-small button-primary" href="https://github.com/sakshaaamm/SnapFree/releases/latest">Download</a>
       </div>
     </nav>
@@ -53,8 +63,8 @@
       <div class="container hero-grid">
         <div class="hero-copy" data-reveal>
           <p class="eyebrow"><span class="status-dot"></span> Made for macOS</p>
-          <h1>Your screen.<br><span>Captured beautifully.</span></h1>
-          <p class="hero-lede">Screenshots, scrolling capture, and screen recording in one fast, native toolkit. Mark up the details, hide what matters, and get back to your work.</p>
+          <h1>Your Mac.<br><span>Captured beautifully.</span></h1>
+          <p class="hero-lede">A Mac-native toolkit for screenshots, scrolling capture, and screen recording. Mark up the details, hide what matters, and get back to your work.</p>
           <div class="hero-actions">
             <a class="button button-primary button-large" href="https://github.com/sakshaaamm/SnapFree/releases/latest">
               Download for Mac <span aria-hidden="true">↓</span>
@@ -64,48 +74,88 @@
           <p class="hero-meta">Free <span>·</span> macOS 14+ <span>·</span> Apple Silicon</p>
         </div>
 
-        <div class="hero-visual" data-reveal aria-label="Illustration of the SnapFree annotation editor">
-          <div class="app-window">
-            <div class="window-bar">
-              <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
-              <span>SnapFree Editor</span>
-              <span class="window-size">1440 × 900</span>
+        <div class="hero-visual" data-reveal aria-label="SnapFree running on a macOS desktop">
+          <div class="mac-desktop">
+            <div class="mac-menubar" aria-hidden="true">
+              <div class="menubar-left">
+                <svg class="apple-mark" viewBox="0 0 24 24"><path d="M17.1 12.7c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.2 0 2-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.5-1-2.5-3.6zM15 5.9c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.1 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>
+                <strong>SnapFree</strong>
+                <span>File</span>
+                <span>Edit</span>
+                <span>Capture</span>
+                <span>Window</span>
+                <span>Help</span>
+              </div>
+              <div class="menubar-right">
+                <span class="control-center"><i></i><i></i></span>
+                <span class="menubar-battery"><i></i></span>
+                <span>Tue 9:41</span>
+              </div>
             </div>
-            <div class="editor-body">
-              <aside class="tool-rail" aria-hidden="true">
-                <span class="tool tool-active">↗</span>
-                <span class="tool">□</span>
-                <span class="tool">○</span>
-                <span class="tool">✎</span>
-                <span class="tool tool-text">T</span>
-                <span class="tool">▦</span>
-              </aside>
-              <div class="canvas">
-                <div class="canvas-art">
-                  <div class="art-hill art-hill-back"></div>
-                  <div class="art-hill art-hill-front"></div>
-                  <div class="art-sun"></div>
-                  <div class="annotation-box"><span>Look here</span></div>
-                  <div class="annotation-arrow">↗</div>
+
+            <div class="desktop-stage">
+              <div class="wallpaper-orb wallpaper-orb-one" aria-hidden="true"></div>
+              <div class="wallpaper-orb wallpaper-orb-two" aria-hidden="true"></div>
+              <div class="selection-outline" aria-hidden="true"><span>1280 × 720</span></div>
+
+              <div class="app-window">
+                <div class="window-bar">
+                  <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+                  <span>SnapFree Editor</span>
+                  <span class="window-size">1440 × 900</span>
                 </div>
+                <div class="editor-body">
+                  <aside class="tool-rail" aria-hidden="true">
+                    <span class="tool tool-active">↗</span>
+                    <span class="tool">□</span>
+                    <span class="tool">○</span>
+                    <span class="tool">✎</span>
+                    <span class="tool tool-text">T</span>
+                    <span class="tool">▦</span>
+                  </aside>
+                  <div class="canvas">
+                    <div class="canvas-art">
+                      <div class="art-hill art-hill-back"></div>
+                      <div class="art-hill art-hill-front"></div>
+                      <div class="art-sun"></div>
+                      <div class="annotation-box"><span>Look here</span></div>
+                      <div class="annotation-arrow">↗</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="quick-access">
+                <div class="quick-access-header"><span>Quick Access</span><span>•••</span></div>
+                <div class="quick-access-body">
+                  <div class="quick-thumbnail"><div class="quick-thumbnail-art"></div></div>
+                  <div class="quick-actions"><span>Copy</span><span>Save</span><span>Edit</span></div>
+                </div>
+              </div>
+
+              <div class="recording-pill"><span></span> 00:12</div>
+
+              <div class="mac-dock" aria-hidden="true">
+                <span class="dock-icon dock-blue" data-label="Finder">⌕</span>
+                <span class="dock-icon dock-cyan" data-label="Safari">◎</span>
+                <span class="dock-icon dock-indigo" data-label="Mail">✉</span>
+                <span class="dock-icon dock-pink" data-label="Music">♪</span>
+                <span class="dock-icon dock-snapfree" data-label="SnapFree"><img src="assets/icon-512.png" alt=""></span>
+                <span class="dock-separator"></span>
+                <span class="dock-icon dock-gray" data-label="Trash">⌫</span>
               </div>
             </div>
           </div>
-          <div class="floating-toast">
-            <span class="toast-check">✓</span>
-            <span><strong>Copied to clipboard</strong><small>Ready to paste anywhere</small></span>
-          </div>
-          <div class="recording-pill"><span></span> 00:12</div>
         </div>
       </div>
     </section>
 
     <section class="highlight-strip" aria-label="Product highlights">
       <div class="container highlight-row">
-        <span>Native SwiftUI</span>
-        <span>On-device OCR</span>
-        <span>No account required</span>
-        <span>Your captures stay local</span>
+        <span>⌘ Global shortcuts</span>
+        <span>Retina-sharp captures</span>
+        <span>Menu bar native</span>
+        <span>On-device Vision OCR</span>
       </div>
     </section>
 
