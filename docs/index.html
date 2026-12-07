@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SnapFree — Screenshots and screen recording for Mac</title>
+  <meta name="description" content="SnapFree is a fast, native macOS app for screenshots, scrolling capture, screen recording, annotation, and OCR. Capture, refine, and share without breaking your flow.">
+  <meta name="theme-color" content="#08090d">
+  <link rel="canonical" href="https://sakshaaamm.github.io/SnapFree/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="SnapFree — Your screen, captured beautifully">
+  <meta property="og:description" content="A fast, native macOS toolkit for screenshots, scrolling capture, screen recording, annotation, and OCR.">
+  <meta property="og:url" content="https://sakshaaamm.github.io/SnapFree/">
+  <meta property="og:image" content="https://sakshaaamm.github.io/SnapFree/assets/icon-512.png">
+  <meta name="twitter:card" content="summary">
+
+  <script>document.documentElement.classList.add('js');</script>
+  <link rel="icon" href="assets/icon-512.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" data-header>
+    <nav class="nav container" aria-label="Main navigation">
+      <a class="brand" href="#top" aria-label="SnapFree home">
+        <img src="assets/icon-512.png" alt="" width="32" height="32">
+        <span>SnapFree</span>
+      </a>
+
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
+        <span></span><span></span>
+      </button>
+
+      <div class="nav-links" id="nav-links">
+        <a href="#features">Features</a>
+        <a href="#workflow">How it works</a>
+        <a href="#shortcuts">Shortcuts</a>
+        <a href="#install">Install</a>
+        <a href="#faq">FAQ</a>
+        <a class="button button-small button-primary" href="https://github.com/sakshaaamm/SnapFree/releases/latest">Download</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-orb hero-orb-one" aria-hidden="true"></div>
+      <div class="hero-orb hero-orb-two" aria-hidden="true"></div>
+      <div class="container hero-grid">
+        <div class="hero-copy" data-reveal>
+          <p class="eyebrow"><span class="status-dot"></span> Made for macOS</p>
+          <h1>Your screen.<br><span>Captured beautifully.</span></h1>
+          <p class="hero-lede">Screenshots, scrolling capture, and screen recording in one fast, native toolkit. Mark up the details, hide what matters, and get back to your work.</p>
+          <div class="hero-actions">
+            <a class="button button-primary button-large" href="https://github.com/sakshaaamm/SnapFree/releases/latest">
+              Download for Mac <span aria-hidden="true">↓</span>
+            </a>
+            <a class="button button-secondary button-large" href="#features">See what it does</a>
+          </div>
+          <p class="hero-meta">Free <span>·</span> macOS 14+ <span>·</span> Apple Silicon</p>
+        </div>
+
+        <div class="hero-visual" data-reveal aria-label="Illustration of the SnapFree annotation editor">
+          <div class="app-window">
+            <div class="window-bar">
+              <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+              <span>SnapFree Editor</span>
+              <span class="window-size">1440 × 900</span>
+            </div>
+            <div class="editor-body">
+              <aside class="tool-rail" aria-hidden="true">
+                <span class="tool tool-active">↗</span>
+                <span class="tool">□</span>
+                <span class="tool">○</span>
+                <span class="tool">✎</span>
+                <span class="tool tool-text">T</span>
+                <span class="tool">▦</span>
+              </aside>
+              <div class="canvas">
+                <div class="canvas-art">
+                  <div class="art-hill art-hill-back"></div>
+                  <div class="art-hill art-hill-front"></div>
+                  <div class="art-sun"></div>
+                  <div class="annotation-box"><span>Look here</span></div>
+                  <div class="annotation-arrow">↗</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="floating-toast">
+            <span class="toast-check">✓</span>
+            <span><strong>Copied to clipboard</strong><small>Ready to paste anywhere</small></span>
+          </div>
+          <div class="recording-pill"><span></span> 00:12</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="highlight-strip" aria-label="Product highlights">
+      <div class="container highlight-row">
+        <span>Native SwiftUI</span>
+        <span>On-device OCR</span>
+        <span>No account required</span>
+        <span>Your captures stay local</span>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-heading" data-reveal>
+          <p class="eyebrow">One focused toolkit</p>
+          <h2>Everything between capture and share.</h2>
+          <p>The tools you need, exactly where you expect them. Nothing that slows you down.</p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="feature-card feature-wide" data-reveal>
+            <div class="feature-copy">
+              <span class="feature-icon">⌗</span>
+              <h3>Capture anything, instantly</h3>
+              <p>Grab an area, a window, or the full screen. SnapFree puts the result on your clipboard and keeps it close in Quick Access.</p>
+            </div>
+            <div class="shortcut-demo" aria-hidden="true">
+              <div><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>1</kbd><span>Capture area</span></div>
+              <div><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>2</kbd><span>Full screen</span></div>
+              <div><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><span>3</span><span>Window</span></div>
+            </div>
+          </article>
+
+          <article class="feature-card" data-reveal>
+            <div class="scrolling-demo" aria-hidden="true">
+              <div class="page-slice page-one"></div>
+              <div class="page-slice page-two"></div>
+              <div class="page-slice page-three"></div>
+              <span class="stitch-line"></span>
+            </div>
+            <h3>Scrolling capture</h3>
+            <p>Turn long pages, chats, and documents into one seamless image.</p>
+          </article>
+
+          <article class="feature-card" data-reveal>
+            <div class="recording-demo" aria-hidden="true">
+              <div class="recording-screen"><span>▶</span></div>
+              <div class="timeline"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <h3>Screen recording</h3>
+            <p>Record with system audio, your microphone, and a picture-in-picture Face Cam.</p>
+          </article>
+
+          <article class="feature-card" data-reveal>
+            <div class="annotation-demo" aria-hidden="true">
+              <span class="mini-arrow">↗</span>
+              <span class="mini-redaction"></span>
+              <span class="mini-note">Make this pop</span>
+            </div>
+            <h3>Annotate and redact</h3>
+            <p>Add arrows, text, shapes, and freehand notes. Blur or pixelate sensitive details.</p>
+          </article>
+
+          <article class="feature-card" data-reveal>
+            <div class="ocr-demo" aria-hidden="true">
+              <span>Meeting notes</span>
+              <span>Design review at 2:30</span>
+              <span>Ship the capture flow</span>
+              <strong>Text recognized</strong>
+            </div>
+            <h3>Text recognition</h3>
+            <p>Extract text from screenshots and images with fast, on-device OCR.</p>
+          </article>
+
+          <article class="feature-card feature-wide history-card" data-reveal>
+            <div class="feature-copy">
+              <span class="feature-icon">▤</span>
+              <h3>Your recent work, right where you left it</h3>
+              <p>Browse capture history, reopen an image in the editor, copy it again, or save it somewhere new.</p>
+            </div>
+            <div class="history-demo" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section workflow" id="workflow">
+      <div class="container">
+        <div class="section-heading" data-reveal>
+          <p class="eyebrow">A calmer workflow</p>
+          <h2>From screen to shared in seconds.</h2>
+        </div>
+        <div class="steps">
+          <article class="step" data-reveal>
+            <span class="step-number">01</span>
+            <h3>Capture</h3>
+            <p>Use a global shortcut or the menu bar. Choose an area, window, full screen, or scrolling content.</p>
+          </article>
+          <article class="step" data-reveal>
+            <span class="step-number">02</span>
+            <h3>Refine</h3>
+            <p>Add context, crop the noise, and redact private information in the built-in editor.</p>
+          </article>
+          <article class="step" data-reveal>
+            <span class="step-number">03</span>
+            <h3>Share</h3>
+            <p>Copy, save, or open the native share sheet. Your capture is ready for chat, docs, and bug reports.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section shortcuts-section" id="shortcuts">
+      <div class="container shortcuts-grid">
+        <div class="shortcuts-copy" data-reveal>
+          <p class="eyebrow">Keyboard first</p>
+          <h2>Your hands never have to leave the keys.</h2>
+          <p>Global shortcuts keep common captures one chord away. You can trigger them from any app.</p>
+        </div>
+        <div class="shortcut-list" data-reveal>
+          <div><span>Capture area</span><kbd>⌃ ⌥ ⌘ 1</kbd></div>
+          <div><span>Capture full screen</span><kbd>⌃ ⌥ ⌘ 2</kbd></div>
+          <div><span>Capture window</span><kbd>⌃ ⌥ ⌘ 3</kbd></div>
+          <div><span>Capture text (OCR)</span><kbd>⌃ ⌥ ⌘ 4</kbd></div>
+          <div><span>Record screen</span><kbd>⌃ ⌥ ⌘ 5</kbd></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section privacy-section" id="privacy">
+      <div class="container privacy-card" data-reveal>
+        <div class="privacy-icon" aria-hidden="true">⌘</div>
+        <div>
+          <p class="eyebrow">Private by default</p>
+          <h2>Your captures stay on your Mac.</h2>
+          <p>No account. No cloud library. No tracking. SnapFree stores history locally and only shares when you choose to export.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section install-section" id="install">
+      <div class="container">
+        <div class="section-heading" data-reveal>
+          <p class="eyebrow">Up and running</p>
+          <h2>Install in under a minute.</h2>
+        </div>
+        <div class="install-grid">
+          <article class="install-step" data-reveal>
+            <span>1</span>
+            <h3>Move it to Applications</h3>
+            <p><a href="https://github.com/sakshaaamm/SnapFree/releases/latest">Download the latest release</a>, unzip it, and move SnapFree.app into <code>/Applications</code>.</p>
+          </article>
+          <article class="install-step" data-reveal>
+            <span>2</span>
+            <h3>Open it the first time</h3>
+            <p>Control-click SnapFree and choose <strong>Open</strong>. The build is signed but not notarized, so macOS may ask for confirmation.</p>
+          </article>
+          <article class="install-step" data-reveal>
+            <span>3</span>
+            <h3>Grant Screen Recording</h3>
+            <p>Enable SnapFree in <strong>System Settings → Privacy &amp; Security → Screen Recording</strong>, then quit and reopen the app.</p>
+          </article>
+        </div>
+        <p class="install-help" data-reveal>
+          Seeing repeated permission prompts? <a href="https://github.com/sakshaaamm/SnapFree#fix-repeated-permission-prompts">Use the permission reset guide</a>.
+        </p>
+      </div>
+    </section>
+
+    <section class="section faq-section" id="faq">
+      <div class="container faq-grid">
+        <div class="section-heading" data-reveal>
+          <p class="eyebrow">Questions, answered</p>
+          <h2>The practical details.</h2>
+        </div>
+        <div class="faq-list" data-reveal>
+          <details>
+            <summary>Is SnapFree free?</summary>
+            <p>Yes. SnapFree is free to download and use.</p>
+          </details>
+          <details>
+            <summary>Why does macOS warn me when I open it?</summary>
+            <p>The current build is signed but not notarized. Control-click the app and choose Open, or use System Settings → Privacy &amp; Security → Open Anyway.</p>
+          </details>
+          <details>
+            <summary>Does it work on Intel Macs?</summary>
+            <p>The prebuilt release is for Apple Silicon. You can build the app from source for other supported Mac configurations.</p>
+          </details>
+          <details>
+            <summary>Where are my captures stored?</summary>
+            <p>Capture history is stored locally on your Mac. SnapFree does not require an account or upload your captures to a cloud service.</p>
+          </details>
+          <details>
+            <summary>Can I use it for bug reports and documentation?</summary>
+            <p>Absolutely. Area captures, annotations, redactions, OCR, and screen recordings are built for clear, useful handoffs.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="final-cta">
+      <div class="container final-cta-inner" data-reveal>
+        <img src="assets/icon-512.png" alt="" width="72" height="72">
+        <p class="eyebrow">Ready when you are</p>
+        <h2>Make your next capture count.</h2>
+        <p>Download SnapFree and keep every screenshot, recording, and detail moving.</p>
+        <a class="button button-primary button-large" href="https://github.com/sakshaaamm/SnapFree/releases/latest">Download SnapFree <span aria-hidden="true">↓</span></a>
+        <small>macOS 14+ · Apple Silicon · Free</small>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <a class="brand" href="#top">
+        <img src="assets/icon-512.png" alt="" width="28" height="28">
+        <span>SnapFree</span>
+      </a>
+      <p>Native screen capture for Mac.</p>
+      <div class="footer-links">
+        <a href="https://github.com/sakshaaamm/SnapFree">GitHub</a>
+        <a href="https://github.com/sakshaaamm/SnapFree/releases">Releases</a>
+        <a href="https://github.com/sakshaaamm/SnapFree/issues">Report an issue</a>
+      </div>
+      <p class="copyright">© <span data-year></span> SnapFree</p>
+    </div>
+  </footer>
+</body>
+</html>
