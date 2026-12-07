@@ -1,6 +1,29 @@
 const header = document.querySelector('[data-header]');
 const menuToggle = document.querySelector('.menu-toggle');
 const navLinks = document.querySelector('#nav-links');
+const themeToggle = document.querySelector('.theme-toggle');
+const themeColor = document.querySelector('meta[name="theme-color"]');
+
+function syncThemeToggle() {
+  const isLight = document.documentElement.dataset.theme === 'light';
+  if (themeToggle) {
+    themeToggle.querySelector('span').textContent = isLight ? '☾' : '☀';
+    themeToggle.setAttribute('aria-label', isLight ? 'Switch to dark appearance' : 'Switch to light appearance');
+    themeToggle.title = isLight ? 'Switch to dark appearance' : 'Switch to light appearance';
+  }
+  if (themeColor) themeColor.content = isLight ? '#f5f5f7' : '#08090d';
+}
+
+syncThemeToggle();
+
+themeToggle?.addEventListener('click', () => {
+  const nextTheme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = nextTheme;
+  try {
+    localStorage.setItem('snapfree-theme', nextTheme);
+  } catch (_) {}
+  syncThemeToggle();
+});
 
 function updateHeader() {
   header?.classList.toggle('is-scrolled', window.scrollY > 12);
@@ -74,3 +97,20 @@ faqItems.forEach((item) => {
 document.querySelectorAll('[data-year]').forEach((year) => {
   year.textContent = new Date().getFullYear();
 });
+
+const heroVisual = document.querySelector('.hero-visual');
+const appWindow = document.querySelector('.app-window');
+
+if (heroVisual && appWindow && !reduceMotion && window.matchMedia('(pointer: fine)').matches) {
+  heroVisual.addEventListener('pointermove', (event) => {
+    if (window.innerWidth <= 820) return;
+    const bounds = heroVisual.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+    const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+    appWindow.style.transform = `perspective(1300px) rotateY(${x * 5 - 2}deg) rotateX(${-y * 4 + 1}deg)`;
+  });
+
+  heroVisual.addEventListener('pointerleave', () => {
+    appWindow.style.transform = '';
+  });
+}
